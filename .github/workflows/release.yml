@@ -1,0 +1,118 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"   # e.g. v1.0.0
+
+permissions:
+  contents: write   # needed to create GitHub releases
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract version from tag
+        id: version
+        shell: pwsh
+        run: |
+          $ver = "${{ github.ref_name }}" -replace '^v', ''
+          echo "VERSION=$ver" >> $env:GITHUB_OUTPUT
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      # ── Download bundled binaries ──────────────────────────────────────────
+
+      - name: Download yt-dlp
+        shell: pwsh
+        run: |
+          $url = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
+          New-Item -ItemType Directory -Force "VideoDownloader/bin" | Out-Null
+          Invoke-WebRequest -Uri $url -OutFile "VideoDownloader/bin/yt-dlp.exe" -UseBasicParsing
+          Write-Host "yt-dlp downloaded"
+
+      - name: Download FFmpeg
+        shell: pwsh
+        run: |
+          $url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"
+          Invoke-WebRequest -Uri $url -OutFile "ffmpeg.zip" -UseBasicParsing
+          Expand-Archive "ffmpeg.zip" -DestinationPath "ffmpeg-tmp"
+          $bin = Get-ChildItem -Path "ffmpeg-tmp" -Recurse -Directory |
+                   Where-Object { Test-Path "$($_.FullName)\ffmpeg.exe" } |
+                   Select-Object -First 1
+          Copy-Item "$($bin.FullName)\ffmpeg.exe"  "VideoDownloader/bin/"
+          Copy-Item "$($bin.FullName)\ffprobe.exe" "VideoDownloader/bin/"
+          Remove-Item "ffmpeg.zip", "ffmpeg-tmp" -Recurse -Force
+
+      # ── Publish portable .exe ──────────────────────────────────────────────
+
+      - name: Publish portable
+        shell: pwsh
+        run: >
+          dotnet publish VideoDownloader/VideoDownloader.csproj
+          -c Release
+          -r win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:Platform=x64
+          -p:Version=${{ steps.version.outputs.VERSION }}
+          -o publish
+
+      - name: Copy bundled binaries to publish/bin
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "publish/bin" | Out-Null
+          Copy-Item "VideoDownloader/bin/yt-dlp.exe"   "publish/bin/"
+          Copy-Item "VideoDownloader/bin/ffmpeg.exe"   "publish/bin/"
+          Copy-Item "VideoDownloader/bin/ffprobe.exe"  "publish/bin/"
+
+      # ── Portable ZIP ──────────────────────────────────────────────────────
+
+      - name: Create portable ZIP
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.version.outputs.VERSION }}"
+          Compress-Archive -Path "publish/*" `
+            -DestinationPath "VideoDownloader-$ver-portable-x64.zip"
+
+      # ── Inno Setup installer ──────────────────────────────────────────────
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+
+      - name: Patch installer version
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.version.outputs.VERSION }}"
+          (Get-Content build/installer.iss) -replace
+            '#define AppVersion\s+"[^"]+"',
+            "#define AppVersion `"$ver`"" |
+          Set-Content build/installer.iss
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" build\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # ── GitHub Release ────────────────────────────────────────────────────
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "VideoDownloader ${{ github.ref_name }}"
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          files: |
+            VideoDownloader-${{ steps.version.outputs.VERSION }}-portable-x64.zip
+            build/Output/VideoDownloader-Setup-${{ steps.version.outputs.VERSION }}-x64.exe
