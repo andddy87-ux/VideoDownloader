@@ -93,13 +93,19 @@
                            Margin="0,0,0,12"/>
 
                 <TextBlock Text="Файл cookies (Netscape-формат)" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                <DockPanel Margin="0,0,0,16">
+                <DockPanel Margin="0,0,0,12">
                     <Button DockPanel.Dock="Right" Content="Выбрать…"
                             Style="{StaticResource GhostButton}"
                             Width="80" Margin="6,0,0,0"
                             Command="{Binding BrowseCookiesCommand}"/>
                     <TextBox Text="{Binding CookiesFile}"/>
                 </DockPanel>
+
+                <CheckBox Content="Не проверять SSL-сертификаты (помогает при SSL-ошибках)"
+                          IsChecked="{Binding NoCertChecks}" Margin="0,0,0,4"/>
+                <TextBlock Text="Включите, если сайт выдаёт ошибку SSL/TLS (curl: (35), (60) и т.п.)"
+                           FontSize="11" Foreground="{DynamicResource TextSecondary}"
+                           Margin="16,0,0,16"/>
 
                 <!-- ── Бинарники ── -->
                 <Separator/>

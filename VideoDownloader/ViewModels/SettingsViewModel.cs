@@ -35,6 +35,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string  _language         = "ru";
     [ObservableProperty] private bool    _remuxOnly        = true;
     [ObservableProperty] private string  _defaultContainer = "mp4";
+    [ObservableProperty] private bool    _noCertChecks     = false;
 
     [ObservableProperty] private string? _ytDlpVersion;
     [ObservableProperty] private string? _updateStatus;
@@ -56,6 +57,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         Language          = s.Language;
         RemuxOnly         = s.RemuxOnly;
         DefaultContainer  = s.DefaultContainer;
+        NoCertChecks      = s.NoCertChecks;
     }
 
     [RelayCommand]
@@ -75,6 +77,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         s.Language               = Language;
         s.RemuxOnly              = RemuxOnly;
         s.DefaultContainer       = DefaultContainer;
+        s.NoCertChecks           = NoCertChecks;
         _settings.Save();
 
         // Apply theme immediately

@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using VideoDownloader.Helpers;
 using VideoDownloader.Models;
+using VideoDownloader.Services;
 
 namespace VideoDownloader.Core;
 
@@ -80,14 +81,16 @@ public sealed class YtDlpWrapper
 {
     private readonly ProcessRunner         _runner;
     private readonly ILogger<YtDlpWrapper> _log;
+    private readonly ISettingsService      _settings;
 
     private static readonly JsonSerializerOptions s_json =
         new() { PropertyNameCaseInsensitive = true };
 
-    public YtDlpWrapper(ProcessRunner runner, ILogger<YtDlpWrapper> log)
+    public YtDlpWrapper(ProcessRunner runner, ILogger<YtDlpWrapper> log, ISettingsService settings)
     {
-        _runner = runner;
-        _log    = log;
+        _runner   = runner;
+        _log      = log;
+        _settings = settings;
     }
 
     // ── Metadata ──────────────────────────────────────────────────────────────
@@ -98,9 +101,10 @@ public sealed class YtDlpWrapper
         url = ArgumentSanitizer.SanitizeUrl(url);
 
         // Flat playlist first to quickly detect playlist vs single video
-        var r = await _runner.RunAsync(ytDlpPath,
-            ["--dump-json", "--flat-playlist", "--no-warnings", "--no-call-home", url],
-            ct: ct);
+        var metaArgs = new List<string> { "--dump-json", "--flat-playlist", "--no-warnings", "--no-call-home" };
+        AppendCommonArgs(metaArgs);
+        metaArgs.Add(url);
+        var r = await _runner.RunAsync(ytDlpPath, metaArgs, ct: ct);
 
         ThrowIfError(r);
 
@@ -118,9 +122,10 @@ public sealed class YtDlpWrapper
     private async Task<VideoInfo> GetSingleAsync(
         string ytDlpPath, string url, CancellationToken ct)
     {
-        var r = await _runner.RunAsync(ytDlpPath,
-            ["--dump-json", "--no-playlist", "--no-warnings", "--no-call-home", url],
-            ct: ct);
+        var singleArgs = new List<string> { "--dump-json", "--no-playlist", "--no-warnings", "--no-call-home" };
+        AppendCommonArgs(singleArgs);
+        singleArgs.Add(url);
+        var r = await _runner.RunAsync(ytDlpPath, singleArgs, ct: ct);
         ThrowIfError(r);
         return MapVideo(Deserialize<YtDlpRoot>(r.Stdout.Trim())
             ?? throw new YtDlpException("Не удалось разобрать метаданные видео."));
@@ -197,8 +202,9 @@ public sealed class YtDlpWrapper
 
     // ── Arg builder ───────────────────────────────────────────────────────────
 
-    private static List<string> BuildDownloadArgs(DownloadTask t, string ffmpegDir)
+    private List<string> BuildDownloadArgs(DownloadTask t, string ffmpegDir)
     {
+        var s = _settings.Current;
         var args = new List<string>
         {
             "--newline",
@@ -207,7 +213,7 @@ public sealed class YtDlpWrapper
             "--progress-template",
             "download:%(progress.status)s|%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(progress._total_bytes_estimate_str)s",
             "--print", "after_move:filepath",
-            "--concurrent-fragments", "4",
+            "--concurrent-fragments", s.MaxConcurrentFragments.ToString(),
             "--continue",
         };
 
@@ -226,6 +232,11 @@ public sealed class YtDlpWrapper
         if (!string.IsNullOrWhiteSpace(ffmpegDir))
             args.AddRange(["--ffmpeg-location", ffmpegDir]);
 
+        if (s.SpeedLimitKbps > 0)
+            args.AddRange(["--limit-rate", $"{s.SpeedLimitKbps}K"]);
+
+        AppendCommonArgs(args);
+
         // Output path uses yt-dlp template; actual path is captured from stdout
         var outputTemplate = Path.Combine(
             ArgumentSanitizer.SanitizePath(t.OutputFolder),
@@ -234,6 +245,19 @@ public sealed class YtDlpWrapper
 
         args.Add(ArgumentSanitizer.SanitizeUrl(t.Url));
         return args;
+    }
+
+    private void AppendCommonArgs(List<string> args)
+    {
+        var s = _settings.Current;
+        if (!string.IsNullOrWhiteSpace(s.ProxyUrl))
+            args.AddRange(["--proxy", s.ProxyUrl]);
+        if (!string.IsNullOrWhiteSpace(s.CookiesFilePath))
+            args.AddRange(["--cookies", s.CookiesFilePath]);
+        if (!string.IsNullOrWhiteSpace(s.UserAgent))
+            args.AddRange(["--user-agent", s.UserAgent]);
+        if (s.NoCertChecks)
+            args.Add("--no-check-certificates");
     }
 
     // ── Mappers ───────────────────────────────────────────────────────────────
@@ -327,10 +351,13 @@ public sealed class YtDlpWrapper
             $"yt-dlp завершился с кодом {r.ExitCode}:\n{FirstErrorLine(r.Stderr)}");
     }
 
-    private static string FirstErrorLine(string stderr) =>
-        (stderr.Split('\n')
+    private static string FirstErrorLine(string stderr)
+    {
+        var line = stderr.Split('\n')
             .FirstOrDefault(l => l.StartsWith("ERROR:", StringComparison.OrdinalIgnoreCase))
-         ?? stderr)[..Math.Min(stderr.Length, 400)];
+            ?? stderr;
+        return line[..Math.Min(line.Length, 400)];
+    }
 
     private static T? Deserialize<T>(string json) where T : class
     {

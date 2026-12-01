@@ -24,4 +24,5 @@ public sealed class AppSettings
     public string DefaultContainer        { get; set; } = "mp4";
     public string DefaultAudioFormat      { get; set; } = "m4a";
     public bool   RemuxOnly               { get; set; } = true;
+    public bool   NoCertChecks            { get; set; } = false;
 }
