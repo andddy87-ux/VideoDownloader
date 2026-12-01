@@ -26,7 +26,7 @@ internal sealed class YtDlpFormat
     [JsonPropertyName("protocol")]        public string?  Protocol       { get; init; }
 }
 
-internal sealed class YtDlpFormat
+internal sealed class YtDlpEntry
 {
     [JsonPropertyName("id")]          public string? Id         { get; init; }
     [JsonPropertyName("title")]       public string? Title      { get; init; }
@@ -37,7 +37,7 @@ internal sealed class YtDlpFormat
     [JsonPropertyName("uploader")]    public string? Uploader   { get; init; }
 }
 
-internal sealed class YtDlpFormat
+internal sealed class YtDlpRoot
 {
     [JsonPropertyName("_type")]        public string?           Type        { get; init; }
     [JsonPropertyName("id")]           public string?           Id          { get; init; }
@@ -57,7 +57,7 @@ internal sealed class YtDlpFormat
 
 // ── DRM detection ─────────────────────────────────────────────────────────────
 
-internal sealed class YtDlpFormat
+internal static class DrmDetector
 {
     private static readonly string[] s_patterns =
     [
@@ -96,7 +96,6 @@ public sealed class YtDlpWrapper
     {
         url = ArgumentSanitizer.SanitizeUrl(url);
 
-        // Flat playlist first to quickly detect playlist vs single video
         var r = await _runner.RunAsync(ytDlpPath,
             ["--dump-json", "--flat-playlist", "--no-warnings", "--no-call-home", url],
             ct: ct);
@@ -110,7 +109,6 @@ public sealed class YtDlpWrapper
         if (root.Type is "playlist" && root.Entries?.Count > 0)
             return MapPlaylist(root);
 
-        // Single video – refetch with full format info
         return await GetSingleAsync(ytDlpPath, url, ct);
     }
 
@@ -127,7 +125,6 @@ public sealed class YtDlpWrapper
 
     // ── Download ──────────────────────────────────────────────────────────────
 
-    /// <returns>Path of the downloaded file, or null if cancelled.</returns>
     public async Task<string?> DownloadAsync(
         string              ytDlpPath,
         string              ffmpegDir,
@@ -151,7 +148,6 @@ public sealed class YtDlpWrapper
             if (line.Contains("[Merger]") || line.Contains("[ExtractAudio]"))
                 onStatusChange(DownloadStatus.Merging);
 
-            // Capture final file path printed by --print after_move:filepath
             if (capturedFilePath is null && line.Length > 3
                 && !line.StartsWith('[') && !line.StartsWith("download:")
                 && (line.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase)
@@ -225,7 +221,6 @@ public sealed class YtDlpWrapper
         if (!string.IsNullOrWhiteSpace(ffmpegDir))
             args.AddRange(["--ffmpeg-location", ffmpegDir]);
 
-        // Output path uses yt-dlp template; actual path is captured from stdout
         var outputTemplate = Path.Combine(
             ArgumentSanitizer.SanitizePath(t.OutputFolder),
             "%(title)s.%(ext)s");
@@ -243,20 +238,20 @@ public sealed class YtDlpWrapper
             .Where(e => e.Id is not null && e.Title is not null)
             .Select(e => new VideoInfo
             {
-                Id          = e.Id!,
-                Title       = e.Title!,
+                Id           = e.Id!,
+                Title        = e.Title!,
                 ThumbnailUrl = e.Thumbnail,
-                WebpageUrl  = e.WebpageUrl ?? e.Url,
-                Duration    = e.Duration,
-                Uploader    = e.Uploader,
+                WebpageUrl   = e.WebpageUrl ?? e.Url,
+                Duration     = e.Duration,
+                Uploader     = e.Uploader,
             })
             .ToList();
 
         return new VideoInfo
         {
-            Id           = r.Id ?? string.Empty,
-            Title        = r.Title ?? "Плейлист",
-            IsPlaylist   = true,
+            Id            = r.Id ?? string.Empty,
+            Title         = r.Title ?? "Плейлист",
+            IsPlaylist    = true,
             PlaylistItems = items,
         };
     }
