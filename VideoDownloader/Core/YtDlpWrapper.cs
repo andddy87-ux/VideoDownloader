@@ -8,7 +8,7 @@ namespace VideoDownloader.Core;
 
 // ── JSON DTOs (match yt-dlp --dump-json output) ──────────────────────────────
 
-file sealed class YtDlpFormat
+internal sealed class YtDlpFormat
 {
     [JsonPropertyName("format_id")]       public string?  FormatId       { get; init; }
     [JsonPropertyName("format_note")]     public string?  FormatNote     { get; init; }
@@ -26,7 +26,7 @@ file sealed class YtDlpFormat
     [JsonPropertyName("protocol")]        public string?  Protocol       { get; init; }
 }
 
-file sealed class YtDlpEntry
+internal sealed class YtDlpFormat
 {
     [JsonPropertyName("id")]          public string? Id         { get; init; }
     [JsonPropertyName("title")]       public string? Title      { get; init; }
@@ -37,7 +37,7 @@ file sealed class YtDlpEntry
     [JsonPropertyName("uploader")]    public string? Uploader   { get; init; }
 }
 
-file sealed class YtDlpRoot
+internal sealed class YtDlpFormat
 {
     [JsonPropertyName("_type")]        public string?           Type        { get; init; }
     [JsonPropertyName("id")]           public string?           Id          { get; init; }
@@ -57,7 +57,7 @@ file sealed class YtDlpRoot
 
 // ── DRM detection ─────────────────────────────────────────────────────────────
 
-file static class DrmDetector
+internal sealed class YtDlpFormat
 {
     private static readonly string[] s_patterns =
     [
