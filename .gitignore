@@ -1,0 +1,24 @@
+# .NET artifacts
+bin/
+obj/
+*.user
+*.suo
+.vs/
+publish/
+
+# Bundled external binaries – download via scripts/download-deps.ps1
+VideoDownloader/bin/yt-dlp.exe
+VideoDownloader/bin/ffmpeg.exe
+VideoDownloader/bin/ffprobe.exe
+
+# Rider / VS Code
+.idea/
+*.DotSettings.user
+.vscode/
+
+# Logs & settings
+*.log
+AppData/
+
+# Inno Setup output
+build/Output/
