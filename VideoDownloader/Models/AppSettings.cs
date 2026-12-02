@@ -25,4 +25,5 @@ public sealed class AppSettings
     public string DefaultAudioFormat      { get; set; } = "m4a";
     public bool   RemuxOnly               { get; set; } = true;
     public bool   NoCertChecks            { get; set; } = false;
+    public string CookiesFromBrowser      { get; set; } = string.Empty;
 }

@@ -64,11 +64,8 @@ internal static class DrmDetector
     private static readonly string[] s_patterns =
     [
         "drm protected", "digital rights management",
-        "not available in your country",
-        "sign in to confirm",
         "this video is protected",
         "this content is protected",
-        "age-restricted"
     ];
 
     public static bool IsDrm(string stderr) =>
@@ -258,6 +255,8 @@ public sealed class YtDlpWrapper
             args.AddRange(["--user-agent", s.UserAgent]);
         if (s.NoCertChecks)
             args.Add("--no-check-certificates");
+        if (!string.IsNullOrWhiteSpace(s.CookiesFromBrowser))
+            args.AddRange(["--cookies-from-browser", s.CookiesFromBrowser]);
     }
 
     // ── Mappers ───────────────────────────────────────────────────────────────

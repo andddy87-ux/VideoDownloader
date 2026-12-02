@@ -105,7 +105,24 @@
                           IsChecked="{Binding NoCertChecks}" Margin="0,0,0,4"/>
                 <TextBlock Text="Включите, если сайт выдаёт ошибку SSL/TLS (curl: (35), (60) и т.п.)"
                            FontSize="11" Foreground="{DynamicResource TextSecondary}"
-                           Margin="16,0,0,16"/>
+                           Margin="16,0,0,12"/>
+
+                <TextBlock Text="Cookies из браузера (для YouTube и т.д.)" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <ComboBox SelectedValue="{Binding CookiesFromBrowser}"
+                          SelectedValuePath="Tag"
+                          Width="200" HorizontalAlignment="Left" Margin="0,0,0,4">
+                    <ComboBoxItem Content="Не использовать" Tag=""/>
+                    <ComboBoxItem Content="Chrome"          Tag="chrome"/>
+                    <ComboBoxItem Content="Firefox"         Tag="firefox"/>
+                    <ComboBoxItem Content="Edge"            Tag="edge"/>
+                    <ComboBoxItem Content="Opera"           Tag="opera"/>
+                    <ComboBoxItem Content="Brave"           Tag="brave"/>
+                    <ComboBoxItem Content="Vivaldi"         Tag="vivaldi"/>
+                    <ComboBoxItem Content="Chromium"        Tag="chromium"/>
+                </ComboBox>
+                <TextBlock Text="Выберите браузер, чтобы yt-dlp читал его cookies. Помогает обойти блокировку YouTube &quot;Sign in to confirm&quot;."
+                           FontSize="11" Foreground="{DynamicResource TextSecondary}"
+                           TextWrapping="Wrap" Margin="0,0,0,16"/>
 
                 <!-- ── Бинарники ── -->
                 <Separator/>
