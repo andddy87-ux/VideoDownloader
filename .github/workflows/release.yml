@@ -3,7 +3,9 @@ name: Release
 on:
   push:
     tags:
-      - "v*.*.*"   # e.g. v1.0.0
+      - "v*.*.*"        # git push origin v1.0.0
+  release:
+    types: [published]  # GitHub UI → "Publish release"
 
 permissions:
   contents: write   # needed to create GitHub releases
