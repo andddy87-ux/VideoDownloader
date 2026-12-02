@@ -48,13 +48,15 @@ public sealed class ProcessRunner
         {
             if (e.Data is null) return;
             sbOut.AppendLine(e.Data);
-            onStdout?.Invoke(e.Data);
+            try { onStdout?.Invoke(e.Data); }
+            catch (Exception ex) { _log.LogWarning(ex, "OutputDataReceived handler error"); }
         };
         proc.ErrorDataReceived += (_, e) =>
         {
             if (e.Data is null) return;
             sbErr.AppendLine(e.Data);
-            onStderr?.Invoke(e.Data);
+            try { onStderr?.Invoke(e.Data); }
+            catch (Exception ex) { _log.LogWarning(ex, "ErrorDataReceived handler error"); }
         };
 
         proc.Start();

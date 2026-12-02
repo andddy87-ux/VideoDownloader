@@ -22,6 +22,27 @@ public partial class App : Application
 
         ConfigureLogging();
 
+        // Global exception handlers — prevent silent crashes, log everything
+        DispatcherUnhandledException += (_, ex) =>
+        {
+            Log.Fatal(ex.Exception, "UI thread unhandled exception");
+            MessageBox.Show(
+                $"Непредвиденная ошибка:\n{ex.Exception.Message}\n\nПодробности в логах (%AppData%\\VideoDownloader\\logs).",
+                "Ошибка приложения", MessageBoxButton.OK, MessageBoxImage.Error);
+            ex.Handled = true;
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, ex) =>
+        {
+            if (ex.ExceptionObject is Exception exception)
+                Log.Fatal(exception, "Unhandled domain exception (terminating={T})", ex.IsTerminating);
+            Log.CloseAndFlush();
+        };
+        TaskScheduler.UnobservedTaskException += (_, ex) =>
+        {
+            Log.Warning(ex.Exception, "Unobserved task exception");
+            ex.SetObserved();
+        };
+
         _sp = BuildServices();
 
         // Apply saved theme before any windows open

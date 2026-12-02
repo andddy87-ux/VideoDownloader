@@ -29,7 +29,12 @@ public sealed class DownloadQueueService : IDownloadQueueService, IAsyncDisposab
         _channel   = Channel.CreateUnbounded<DownloadTask>(
             new UnboundedChannelOptions { SingleReader = false });
 
-        _ = Task.Run(ProcessLoopAsync);
+        _ = Task.Run(async () =>
+        {
+            try { await ProcessLoopAsync(); }
+            catch (OperationCanceledException) { /* expected on shutdown */ }
+            catch (Exception ex) { _log.LogCritical(ex, "ProcessLoop crashed unexpectedly"); }
+        });
     }
 
     public void Enqueue(DownloadTask task)
